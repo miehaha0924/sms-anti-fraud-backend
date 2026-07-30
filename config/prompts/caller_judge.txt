@@ -1,0 +1,31 @@
+根据该号码的当日行为画像，判断是否为涉诈/垃圾短信发送者。
+
+风险级别(risk_level)只能是以下之一：low、medium、high
+类别(category)只能是以下之一：色情低俗、赌博博彩、非法服务与违禁品、广告营销、诱导加好友/引流、仿冒身份、利益诱导、情感交友诱导、威胁恐吓、骚扰催收、辱骂攻击、正常信息
+
+## 号码画像
+- 号码: {caller}
+- 当日发送: {sms_total} 条，不同内容: {unique_content} 种
+- 内容重复率: {dup_ratio}，最高频内容占比: {top_content_ratio}
+- SimHash 相似内容簇: {similar_content_clusters} 个，相似重复率: {similar_dup_ratio}，最大相似簇占比: {top_similar_content_ratio}
+- 触达被叫人数: {callee_count}，被叫去重占比: {unique_callee_ratio}
+- 5分钟峰值发送量: {peak_5m}
+- 伪装 URL 短信数/占比: {obfuscated_url_count}/{obfuscated_url_ratio}
+- 同一 URL/域名最大共享: {shared_url_sms_count} 条短信、{shared_url_caller_count} 个主叫{geo_section}
+
+## 代表性短信（SimHash 相似簇 Top {top_n}，按簇总出现次数降序）
+{top_contents}
+
+## 输出要求
+只输出一个 JSON 对象，不要输出任何其他内容。
+risk_level 只能填 low、medium、high 之一；category 只能填 色情低俗、赌博博彩、非法服务与违禁品、广告营销、诱导加好友/引流、仿冒身份、利益诱导、情感交友诱导、威胁恐吓、骚扰催收、辱骂攻击、正常信息 之一。
+请独立根据原始行为统计和代表性短信直接给出结论，不参考任何外部预判。
+low 表示正常业务或没有实质风险信号；medium 表示存在可疑信号但证据不足、相互矛盾或需要人工核实；high 表示内容风险明确且行为或实体信号能够印证。
+信息不足、证据冲突或只能确认"可疑"时必须输出 medium，不得强行输出 high。
+涉黄、博彩、违禁品、明确威胁辱骂等明显垃圾内容可作为 high 的重要依据；快递、物流、账单、验证码、运营商/银行/政务/公共服务通知等官号常见业务，即使发送量大、内容重复率高，也不能仅凭群发行为判为 medium 或 high。
+短信中自称官方不等于真实官号；出现仿冒身份、异常链接、诱导转账、索取验证码或引导添加私人账号等信号时仍需按实际证据研判。{geo_guidance}
+
+## 示例输出
+{{"risk_level":"high","category":"骚扰催收","confidence":0.92,"reason":"日发406条仅7种内容，98%为催收话术，典型群发催收号码"}}
+{{"risk_level":"low","category":"正常信息","confidence":0.88,"reason":"高频但内容为物流签收通知，无风险语义"}}
+{{"risk_level":"medium","category":"正常信息","confidence":0.45,"reason":"存在可疑行为但证据不足，需要人工核实"}}

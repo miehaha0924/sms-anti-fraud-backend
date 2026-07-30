@@ -1,0 +1,64 @@
+# ── 单条短信规则评分 ──────────────────────────────────
+sms:
+  domain_blacklist_score: 3.0
+  url_blacklist_score: 3.0
+  phone_blacklist_score: 2.0
+  url_score: 1.5
+  url_obfuscation_score: 2.0
+  repeat_high_threshold: 50
+  repeat_high_score: 2.0
+  repeat_low_threshold: 10
+  repeat_low_score: 1.0
+  spam_threshold: 4.0
+  uncertain_threshold: 1.5
+  score_ceiling: 6.0
+  safety_markers:
+    - "请警惕诈骗"
+    - "谨防诈骗"
+    - "防范诈骗"
+    - "不要向陌生账户转账"
+
+caller:
+  volume_high_threshold: 100
+  volume_high_score: 2.0
+  volume_low_threshold: 30
+  volume_low_score: 1.0
+  dup_ratio_high: 0.9
+  dup_ratio_high_score: 2.5
+  dup_ratio_low: 0.7
+  dup_ratio_low_score: 1.5
+  unique_content_max: 3
+  unique_content_min_total: 20
+  unique_content_score: 2.0
+  spam_ratio_high: 0.8
+  spam_ratio_high_score: 2.0
+  spam_ratio_low: 0.5
+  spam_ratio_low_score: 1.0
+  peak_5m_threshold: 10
+  peak_5m_score: 3.0
+  shared_url_caller_threshold: 2
+  shared_url_score: 1.0
+  notification_spam_ratio_max: 0.2
+  geo_min_coverage: 0.5
+  geo_min_sample: 10
+  geo_province_spread_threshold: 8
+  geo_city_entropy_threshold: 0.6
+  geo_dispersion_score: 1.5
+  geo_prefix_sweep_ratio: 0.6
+  geo_prefix_sweep_min_sample: 30
+  geo_prefix_sweep_score: 1.5
+  geo_cross_region_max_same_province: 0.2
+  geo_cross_region_score: 0.5
+  geo_mvno_score: 0.5
+  geo_locality_city_ratio: 0.8
+  geo_locality_min_coverage: 0.7
+  geo_locality_relief: 1.5
+  spam_threshold: 4.0
+  uncertain_threshold: 2.0
+  score_ceiling: 6.0
+
+enums:
+  sms_labels: ["spam", "normal", "uncertain"]
+  caller_labels: ["spam_sender", "normal_sender", "uncertain"]
+  caller_risk_levels: ["low", "medium", "high"]
+  categories: ["色情低俗", "赌博博彩", "非法服务与违禁品", "广告营销", "诱导加好友/引流", "仿冒身份", "利益诱导", "情感交友诱导", "威胁恐吓", "骚扰催收", "辱骂攻击", "正常信息"]

@@ -1,0 +1,32 @@
+判断以下短信是否为涉诈/垃圾短信。
+
+分类标签(label)只能是以下之一：spam、normal、uncertain
+类别(category)只能是以下之一：色情低俗、赌博博彩、非法服务与违禁品、广告营销、诱导加好友/引流、仿冒身份、利益诱导、情感交友诱导、威胁恐吓、骚扰催收、辱骂攻击、正常信息
+
+## 短信原文
+{content}
+
+## 客观上下文
+- 主叫号码: {caller}
+- 内容中提取到的号码: {phone_list}
+- 内容中提取到的域名: {domain_list}
+- 首个 URL/域名: {url_or_domain}
+- URL/域名规范化变体: {url_or_domain_variants}
+- URL 是否伪装: {url_is_obfuscated}，伪装类型: {url_obfuscation_type}
+- 黑名单命中: 主叫={caller_blacklist}, 号码={phone_blacklist}, 域名={domain_blacklist}, URL={url_blacklist}
+- 当日相同内容出现次数: {same_content_count}
+- 当日相似短信真实出现次数: {similar_content_count}
+
+## 相似短信原文
+{similar_contents}
+
+## 输出要求
+只输出一个 JSON 对象，不要输出任何其他内容。
+label 只能填 spam、normal、uncertain 之一；category 只能填 色情低俗、赌博博彩、非法服务与违禁品、广告营销、诱导加好友/引流、仿冒身份、利益诱导、情感交友诱导、威胁恐吓、骚扰催收、辱骂攻击、正常信息 之一。
+请直接根据短信语义和上下文判断；有明确意图时选择 spam 或 normal，不要过度使用 uncertain。相似短信仅用于辅助理解，不应因存在相似文本就直接判为 spam。
+涉黄、博彩、违禁品、明确威胁辱骂等明显垃圾内容可按单条短信直接判 spam；快递、物流、账单、验证码、官方通知等正常信息词，需结合仿冒话术、链接、黑名单、重复发送或引流证据再判 spam。
+
+## 示例输出
+{{"label":"spam","category":"骚扰催收","confidence":0.85,"reason":"短信含本金结清等催收话术，主叫重复发送同类内容"}}
+{{"label":"normal","category":"正常信息","confidence":0.92,"reason":"物流到达通知，内容为正常快递签收提醒"}}
+{{"label":"uncertain","category":"正常信息","confidence":0.40,"reason":"短信内容过短，无法判断具体意图"}}

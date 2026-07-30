@@ -1,0 +1,29 @@
+你上一次生成的候选关键词规则格式不合法，请修复后重新输出。
+
+## 规则表达式格式（必须严格遵守）
+expression := segment ("&" segment)*
+segment    := "(" word ("|" word)* ")" | word
+- "&" 表示"分组之间必须同时出现"（AND）
+- 括号内用 "|" 分隔的词表示"组内任一词出现即可"（OR）
+- 只有一个词的分组可以不加括号
+- 禁止出现空分组、空词、嵌套括号
+- 表达式总长度不超过 {max_length} 个字符，最多 {max_groups} 个 AND 分组，每个分组最多 {max_alternatives} 个 OR 词
+
+## 参考类别
+{categories}
+
+## 漏判样本（同一号码当日代表性短信）
+{sample_contents}
+
+## 你上一次的输出（不合法）
+{previous_payload}
+
+## 格式校验报错信息
+{error_message}
+
+## 输出要求
+只输出一个修复后的 JSON 对象，不要输出任何其他内容，字段与上一次相同：category、keyword、weight、reason。
+keyword 必须严格符合上述表达式格式，修复时优先保留原有的语义意图，只调整格式错误的部分。
+
+## 示例输出
+{{"category":"非法服务与违禁品","keyword":"(查開|查驗|可抵|抵扣)&(增值税|专用发票)","weight":3.0,"reason":"修复括号未闭合问题"}}

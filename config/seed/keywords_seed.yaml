@@ -1,0 +1,327 @@
+# 关键词种子库 - 用于初始化规则引擎
+# 格式: category, keyword, weight
+# weight 说明:
+#   色情低俗/赌博博彩/非法服务与违禁品/仿冒身份/威胁恐吓/辱骂攻击 -> 3.0~4.0
+#   诱导加好友/引流/广告营销/利益诱导/情感交友诱导/骚扰催收 -> 1.5~3.0
+#   正常信息 -> 0.0
+
+keywords:
+  - category: 色情低俗
+    weight: 3.5
+    keyword: (裸聊|裸贷|裸视|裸身|私密照|私密视频)
+  - category: 色情低俗
+    weight: 3.5
+    keyword: (上门服务|特殊服务|全套服务|外围|陪玩|陪聊)
+  - category: 色情低俗
+    weight: 3.0
+    keyword: (约炮|同城约|一夜情|约少妇|约学生)
+  - category: 色情低俗
+    weight: 3.5
+    keyword: (破解锁|监控破解|查开房|查户籍|查通话)
+  - category: 色情低俗
+    weight: 3.0
+    keyword: (黄色直播|激情直播|成人视频|午夜场)
+  - category: 色情低俗
+    weight: 3.0
+    keyword: (出售迷药|迷幻药|听话水|迷奸药)
+  - category: 色情低俗
+    weight: 2.5
+    keyword: (小姐|技师|空姐|学生妹|兼职女)
+  - category: 色情低俗
+    weight: 2.5
+    keyword: (视频试看|试看体验|扫码看片|成人影片)
+
+  - category: 赌博博彩
+    weight: 4.0
+    keyword: (时时彩|北京赛车|幸运28|PC蛋蛋)
+  - category: 赌博博彩
+    weight: 4.0
+    keyword: (博彩|赌场|投注|下注|开奖)
+  - category: 赌博博彩
+    weight: 3.5
+    keyword: (葡京|永利|威尼斯|皇冠|沙巴)
+  - category: 赌博博彩
+    weight: 3.5
+    keyword: (买码|特码|码报|码仙|码神)
+  - category: 赌博博彩
+    weight: 3.5
+    keyword: (棋牌|炸金花|斗牛|牛牛|三公)
+  - category: 赌博博彩
+    weight: 3.0
+    keyword: (网络赌博|线上博彩|手机下注|APP投注)
+  - category: 赌博博彩
+    weight: 3.0
+    keyword: (私彩|私庄|庄家|代理|返水)
+  - category: 赌博博彩
+    weight: 3.0
+    keyword: (稳赢|包赢|内幕|计划群|导师带)
+  - category: 赌博博彩
+    weight: 3.5
+    keyword: (赌资|充值送|首充|彩金|加微)
+
+  - category: 非法服务与违禁品
+    weight: 4.0
+    keyword: (查開|查驗|可抵|抵扣)&(增值税|专用发票)
+  - category: 非法服务与违禁品
+    weight: 3.5
+    keyword: (代办驾照|免考驾照|买驾照|驾照处理)
+  - category: 非法服务与违禁品
+    weight: 3.5
+    keyword: (代办身份证|办假证|假学历|办户口)
+  - category: 非法服务与违禁品
+    weight: 4.0
+    keyword: (黑客|破解|入侵|查人|定位找人)
+  - category: 非法服务与违禁品
+    weight: 3.5
+    keyword: (监听软件|监听器|窃听|GPS定位)
+  - category: 非法服务与违禁品
+    weight: 3.5
+    keyword: (枪支|仿真枪|气枪|猎枪|子弹)
+  - category: 非法服务与违禁品
+    weight: 3.0
+    keyword: (迷药|迷烟|迷魂|拍肩|迷倒)
+  - category: 非法服务与违禁品
+    weight: 3.5
+    keyword: (银行卡|对公户|八爪鱼|四件套|企业户)
+  - category: 非法服务与违禁品
+    weight: 3.0
+    keyword: (代考|替考|保过|答案出售)
+  - category: 非法服务与违禁品
+    weight: 3.5
+    keyword: (征信修复|洗白征信|消除黑名单)
+
+  - category: 广告营销
+    weight: 2.0
+    keyword: (看房|客栈|抢定|精装|现铺|出租|转让|推出)&(产权|体验|厨房|整装|联系|房租|选房)
+  - category: 广告营销
+    weight: 1.5
+    keyword: (楼盘|房价|首付|月供|特价房)
+  - category: 广告营销
+    weight: 1.5
+    keyword: (优惠|打折|促销|满减|秒杀)
+  - category: 广告营销
+    weight: 2.0
+    keyword: (课程|培训|报名|试听|学费)
+  - category: 广告营销
+    weight: 2.0
+    keyword: (保险|投保|理赔|续保|车险)
+  - category: 广告营销
+    weight: 2.0
+    keyword: (POS机|费率|秒到|费率低|安装)
+  - category: 广告营销
+    weight: 2.5
+    keyword: (信用卡|套现|养卡|提额|代办)
+  - category: 广告营销
+    weight: 1.5
+    keyword: (开业|周年庆|庆典|活动|抽奖)
+  - category: 广告营销
+    weight: 1.5
+    keyword: (商品|热卖|爆款|推荐|热卖)
+  - category: 广告营销
+    weight: 2.0
+    keyword: (美容|整形|微整|玻尿酸|瘦脸)
+
+  - category: 诱导加好友/引流
+    weight: 2.5
+    keyword: (加微|加V|加QQ|加WX|私信)
+  - category: 诱导加好友/引流
+    weight: 2.5
+    keyword: (回复|领取|扫码|长按|识别)
+  - category: 诱导加好友/引流
+    weight: 2.0
+    keyword: (关注|点赞|投票|转发|分享)
+  - category: 诱导加好友/引流
+    weight: 2.0
+    keyword: (免费送|0元领|免费送|先到先得)
+  - category: 诱导加好友/引流
+    weight: 2.5
+    keyword: (兼职|刷单|打字|做任务|日结)
+  - category: 诱导加好友/引流
+    weight: 2.0
+    keyword: (下载|注册|邀请|邀请码)
+  - category: 诱导加好友/引流
+    weight: 2.0
+    keyword: (红包群|福利群|粉丝群|互动群)
+  - category: 诱导加好友/引流
+    weight: 2.5
+    keyword: (股票|炒股|荐股|内幕|牛股)
+  - category: 诱导加好友/引流
+    weight: 2.5
+    keyword: (老师|带单|布局|跟上|把握)
+
+  - category: 仿冒身份
+    weight: 4.0
+    keyword: (冒充|仿冒|假借)&(银行|运营商|公安|法院|检察院|邮局)
+  - category: 仿冒身份
+    weight: 3.5
+    keyword: (积分到期|积分清零|积分兑换)
+  - category: 仿冒身份
+    weight: 3.5
+    keyword: (ETC失效|ETC过期|ETC注销|ETC停用)
+  - category: 仿冒身份
+    weight: 3.5
+    keyword: (社保停用|医保停用|公积金封存)
+  - category: 仿冒身份
+    weight: 4.0
+    keyword: (冒充客服|假客服|客服诈骗)
+  - category: 仿冒身份
+    weight: 3.5
+    keyword: (快递丢失|快递理赔|包裹异常)
+  - category: 仿冒身份
+    weight: 3.5
+    keyword: (贷款|秒批|无抵押)&(审核|放款|到账)
+  - category: 仿冒身份
+    weight: 3.0
+    keyword: (转账|汇款|安全账户|核查)
+  - category: 仿冒身份
+    weight: 3.5
+    keyword: (涉嫌|洗钱|诈骗|犯罪|通缉)
+
+  - category: 利益诱导
+    weight: 2.5
+    keyword: (高收益|稳赚|保本|日化|年化)
+  - category: 利益诱导
+    weight: 2.5
+    keyword: (投资|理财|项目|本金)&(回报|分红|收益)
+  - category: 利益诱导
+    weight: 3.0
+    keyword: (虚拟货币|数字货币|比特币|以太坊|矿机)
+  - category: 利益诱导
+    weight: 2.5
+    keyword: (原始股|上市|IPO|股权)
+  - category: 利益诱导
+    weight: 2.5
+    keyword: (慈善|捐款|众筹|扶贫)
+  - category: 利益诱导
+    weight: 2.5
+    keyword: (中奖|领奖|兑奖|公证费|税费)
+  - category: 利益诱导
+    weight: 3.0
+    keyword: (互助|拆分|拆分盘|资金盘)
+  - category: 利益诱导
+    weight: 2.5
+    keyword: (返利|消费全返|全额返现)
+
+  - category: 情感交友诱导
+    weight: 2.5
+    keyword: (同城|附近|缘分|邂逅|相约)
+  - category: 情感交友诱导
+    weight: 2.5
+    keyword: (真心|诚意|缘分|结婚|恋爱)
+  - category: 情感交友诱导
+    weight: 3.0
+    keyword: (主播|直播|刷礼物|打赏|连麦)
+  - category: 情感交友诱导
+    weight: 2.5
+    keyword: (游戏陪玩|CP|游戏搭子)
+  - category: 情感交友诱导
+    weight: 2.5
+    keyword: (寂寞|孤单|深夜|陪伴|倾诉)
+  - category: 情感交友诱导
+    weight: 2.0
+    keyword: (红娘|相亲|对象|介绍|会员)
+  - category: 情感交友诱导
+    weight: 2.5
+    keyword: (情感|挽回|分离小三|挽回婚姻)
+
+  - category: 威胁恐吓
+    weight: 4.0
+    keyword: (轰炸|呼死你|手机轰炸)
+  - category: 威胁恐吓
+    weight: 3.5
+    keyword: (P图|合成照|伪造视频|不雅照)
+  - category: 威胁恐吓
+    weight: 3.5
+    keyword: (举报|投诉|曝光|群发)
+  - category: 威胁恐吓
+    weight: 3.5
+    keyword: (查封|冻结|逮捕|拘留)
+  - category: 威胁恐吓
+    weight: 3.0
+    keyword: (跟踪|盯梢|上门|泼漆)
+  - category: 威胁恐吓
+    weight: 3.0
+    keyword: (你死定了|弄死你|灭口|收拾你)
+  - category: 威胁恐吓
+    weight: 3.5
+    keyword: (冒充黑社会|收数|平账|走法律程序)
+
+  - category: 骚扰催收
+    weight: 3.0
+    keyword: (本金|欠款|逾期)&(结清|减免|分期)
+  - category: 骚扰催收
+    weight: 3.0
+    keyword: (催收|法务|律师函|告知书)
+  - category: 骚扰催收
+    weight: 2.5
+    keyword: (还款|还钱|还债|清偿)
+  - category: 骚扰催收
+    weight: 3.0
+    keyword: (列入失信|限高|黑名单|失信人)
+  - category: 骚扰催收
+    weight: 2.5
+    keyword: (上门|户籍地|村委会)
+  - category: 骚扰催收
+    weight: 2.5
+    keyword: (协商|调解|谈判|减免)
+  - category: 骚扰催收
+    weight: 2.0
+    keyword: (账单|到期|待还|未还)
+  - category: 骚扰催收
+    weight: 2.5
+    keyword: (紧急联系人|爆通讯录|告知亲友)
+
+  - category: 辱骂攻击
+    weight: 3.5
+    keyword: (你妈|你爸|你祖宗|全家死|不得好死)
+  - category: 辱骂攻击
+    weight: 3.5
+    keyword: (傻逼|智障|废物|垃圾|人渣)
+  - category: 辱骂攻击
+    weight: 3.0
+    keyword: (有病|神经病|脑子有病|精神有问题)
+  - category: 辱骂攻击
+    weight: 3.0
+    keyword: (欠钱不还|老赖|老失信)
+  - category: 辱骂攻击
+    weight: 3.0
+    keyword: (诅咒|天打雷劈|出门被车撞)
+
+  - category: 正常信息
+    weight: 0.0
+    keyword: 验证码
+  - category: 正常信息
+    weight: 0.0
+    keyword: 快递取件
+  - category: 正常信息
+    weight: 0.0
+    keyword: 银行转账通知
+  - category: 正常信息
+    weight: 0.0
+    keyword: 账单还款提醒
+  - category: 正常信息
+    weight: 0.0
+    keyword: 预约确认
+
+
+combos:
+  - category: 仿冒身份
+    keywords:
+      - 积分
+      - 兑换
+      - 短信
+      - 链接
+    bonus_weight: 1.0
+  - category: 仿冒身份
+    keywords:
+      - ETC
+      - 失效
+      - 注销
+      - 链接
+    bonus_weight: 1.0
+  - category: 骚扰催收
+    keywords:
+      - 本金
+      - 分期
+      - 协商
+    bonus_weight: 0.5

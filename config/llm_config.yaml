@@ -1,0 +1,21 @@
+api_base: "http://120.245.159.46:10003/v1"
+api_key: ""
+model: "google/gemma-4-26B-A4B-it"
+timeout: 120
+concurrency: 20
+max_retries: 0
+temperature: 0
+sms_max_tokens: 2048
+caller_max_tokens: 2048
+sms_attempts: 2
+caller_attempts: 3
+fallback_attempts: 2
+sms_similar_top_n: 10
+sms_content_limit: 2000
+caller_top_n: 20
+caller_content_limit: 2000
+system_prompt: "你是中文短信风控分类器。请根据提供的原始上下文独立研判，只输出一个 JSON 对象，不要输出 Markdown 或其他格式。信息确实不足时，短信级选择 uncertain，号码级选择 medium。"
+rule_candidate_max_tokens: 512
+rule_candidate_attempts: 2
+rule_candidate_repair_attempts: 2
+rule_candidate_max_groups_per_day: 20

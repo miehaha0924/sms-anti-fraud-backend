@@ -1,0 +1,2 @@
+"""SMS detection application."""
+
