@@ -11,6 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.database import SessionLocal
 from app.models import DailyTask
 from app.services.day_end import run_day_end_analysis
+from app.core.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 AnalysisRunner = Callable[[AsyncSession, date], Awaitable[dict]]

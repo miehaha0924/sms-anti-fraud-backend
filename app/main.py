@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 import asyncio
 import time
@@ -10,6 +10,7 @@ from app.core.logging_config import setup_logging, get_logger
 from app.database import SessionLocal
 from app.models import CallerResult, DailyTask, SMSRecord, WorkerModeConfig
 from app.services.workers import DayEndWorker, FileIngestWorker, NearlineWorker
+from config.settings import settings
 
 # 初始化日志
 setup_logging()
@@ -31,7 +32,7 @@ async def start_workers(mode: str) -> bool:
     try:
         logger.info("[启动中] 初始化 FileIngestWorker...")
         file_ingest_worker = FileIngestWorker(
-            inbox="data",
+            inbox=settings.data_inbox,
             scene_mode=mode,
             stable_seconds=0,
         )
@@ -132,11 +133,16 @@ async def reload_workers_if_needed():
     """检查配置是否变化，动态加载/停止 Worker"""
     global worker_running
     logger.debug("[配置检查] 开始检查auto_run配置...")
-    async with SessionLocal() as session:
-        config = await session.scalar(select(WorkerModeConfig).limit(1))
-        auto_run = config.auto_run if config and hasattr(config, 'auto_run') else False
-        mode = config.mode if config else "rule_only"
-        logger.debug(f"[配置检查] 配置读取: auto_run={auto_run}, mode={mode}, 当前worker_running={worker_running}")
+    try:
+        async with SessionLocal() as session:
+            config = await session.scalar(select(WorkerModeConfig).limit(1))
+            auto_run = config.auto_run if config and hasattr(config, 'auto_run') else True
+            mode = config.mode if config else "rule_only"
+    except Exception:
+        logger.warning("[配置检查] 数据库表不存在，跳过Worker启动，稍后执行迁移")
+        return
+
+    logger.debug(f"[配置检查] 配置读取: auto_run={auto_run}, mode={mode}, 当前worker_running={worker_running}")
 
     should_run = auto_run
 
@@ -184,7 +190,7 @@ async def log_requests(request: Request, call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5174"],
+    allow_origin_regex=".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

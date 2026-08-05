@@ -8,9 +8,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.database import SessionLocal
-from app.models import DailyTask, ImportBatch
+from app.models import DailyTask, ImportBatch, WorkerModeConfig
 from app.services.batch_consumer import BatchProcessResult, BatchConsumer
-from app.services.factory import build_pipeline
+from app.services.factory import build_pipeline, VALID_MODES
 from app.services.pipeline import Pipeline
 from config.settings import settings
 from app.core.logging_config import get_logger
@@ -28,7 +28,7 @@ class NearlineRunResult:
 class NearlineWorker:
     def __init__(
         self,
-        mode: str,
+        mode: str | None = None,
         *,
         session_factory: async_sessionmaker[AsyncSession] = SessionLocal,
         poll_interval: float = 3,
@@ -42,7 +42,6 @@ class NearlineWorker:
             raise ValueError("中间号码研判阈值必须大于 0")
         if final_caller_high_risk_threshold is not None and final_caller_high_risk_threshold <= 0:
             raise ValueError("日终高风险阈值必须大于 0")
-        self.mode = mode
         self.session_factory = session_factory
         self.poll_interval = poll_interval
         self.config = replace(
@@ -62,21 +61,33 @@ class NearlineWorker:
         self.keyword_rule_ids = keyword_rule_ids
         self.combo_rule_ids = combo_rule_ids
         self._pipelines: dict[date, Pipeline] = {}
-        logger.info(f"NearlineWorker初始化: mode={mode}, poll_interval={poll_interval}")
+        self._mode = mode  # None = 从数据库实时读取
+        logger.info(f"NearlineWorker初始化: mode={'DB实时读取' if mode is None else mode}, poll_interval={poll_interval}")
+
+    async def _current_mode(self, session: AsyncSession) -> str:
+        """从数据库实时读取当前 mode 配置。"""
+        config = await session.scalar(select(WorkerModeConfig).limit(1))
+        return config.mode if config else "caller_llm"
 
     async def _pipeline_for(self, session: AsyncSession, task_date: date) -> Pipeline:
-        pipeline = self._pipelines.get(task_date)
-        if pipeline is None:
-            pipeline = await build_pipeline(
-                self.mode,
-                session,
-                config=self.config,
-                enabled_fixed_rules=self.enabled_fixed_rules,
-                keyword_rule_ids=self.keyword_rule_ids,
-                combo_rule_ids=self.combo_rule_ids,
-            )
-            self._pipelines[task_date] = pipeline
-            logger.info(f"[{task_date}] Pipeline创建成功")
+        mode = self._mode or await self._current_mode(session)
+        cached = self._pipelines.get(task_date)
+        if cached is not None:
+            if cached.scene_mode != mode:
+                logger.info(f"[{task_date}] Mode 从 {cached.scene_mode} 变更为 {mode}，重建 Pipeline")
+                self._pipelines.pop(task_date, None)
+            else:
+                return cached
+        pipeline = await build_pipeline(
+            mode,
+            session,
+            config=self.config,
+            enabled_fixed_rules=self.enabled_fixed_rules,
+            keyword_rule_ids=self.keyword_rule_ids,
+            combo_rule_ids=self.combo_rule_ids,
+        )
+        self._pipelines[task_date] = pipeline
+        logger.info(f"[{task_date}] Pipeline创建成功 (mode={mode})")
         return pipeline
 
     async def _next_pending_task_date(self, session: AsyncSession) -> date | None:
@@ -139,18 +150,36 @@ class NearlineWorker:
     async def finish_if_ready(self, session: AsyncSession, task_date: date) -> int:
         logger.debug(f"[{task_date}] 检查是否可以完成任务")
         task = await session.scalar(select(DailyTask).where(DailyTask.task_date == task_date))
-        if task is None or task.input_status != "closing" or task.close_after_batch_no is None:
+        if task is None:
             return 0
+
+        # 检查该日期所有批次的完成情况
         remaining = await session.scalar(
             select(func.count())
             .select_from(ImportBatch)
             .where(
                 ImportBatch.task_date == task_date,
-                ImportBatch.daily_batch_no <= task.close_after_batch_no,
                 ImportBatch.status != "done",
             )
         )
-        if remaining:
+
+        # 正常关闸路径：input_status=closing 且 close_after_batch_no 之后的批次都已处理完
+        if task.input_status == "closing" and task.close_after_batch_no is not None:
+            remaining_in_window = await session.scalar(
+                select(func.count())
+                .select_from(ImportBatch)
+                .where(
+                    ImportBatch.task_date == task_date,
+                    ImportBatch.daily_batch_no <= task.close_after_batch_no,
+                    ImportBatch.status != "done",
+                )
+            )
+            if remaining_in_window:
+                return 0
+        # 已过期日期的自动关闸：所有批次处理完毕即可完成
+        elif task_date < date.today() and remaining == 0:
+            logger.info(f"[{task_date}] 已过去日期，所有批次已处理完毕，自动关闸")
+        else:
             return 0
 
         pipeline = await self._pipeline_for(session, task_date)

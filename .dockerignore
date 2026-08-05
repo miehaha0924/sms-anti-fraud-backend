@@ -1,0 +1,73 @@
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info
+dist
+build
+
+# 工具缓存
+.ruff_cache
+.mypy_cache
+.pytest_cache
+.hypothesis
+.ruff.toml
+mypy.ini
+ruff.toml
+
+# 虚拟环境
+.venv
+venv
+env
+ENV/
+
+# 版本控制
+.git
+.gitignore
+
+# 文档和测试
+docs
+tests
+
+# 数据库迁移
+alembic
+
+# 临时文件
+*.log
+log/
+output/
+*.tmp
+*.temp
+.tmp/
+.tmp
+
+# 运行时数据
+data/
+
+# 环境配置
+.env
+.env.local
+.env.*.local
+.env.example
+
+# 开发工具
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node
+node_modules/
+
+# 其他
+write_config_files.py
+.dockerignore
+docker-compose.yml
+Dockerfile
+README.md
+AGENTS.md
+.gitignore

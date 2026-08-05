@@ -125,7 +125,7 @@ class Blacklist(Base):
     __table_args__ = (UniqueConstraint("item_type", "item_value"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     item_type: Mapped[str] = mapped_column(String(8), nullable=False)
-    item_value: Mapped[str] = mapped_column(Text, nullable=False)
+    item_value: Mapped[str] = mapped_column(String(512), nullable=False)
     source: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

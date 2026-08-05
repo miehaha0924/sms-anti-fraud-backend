@@ -1,33 +1,26 @@
-[build-system]
-requires = ["setuptools>=75"]
-build-backend = "setuptools.build_meta"
-
 [project]
-name = "sms-detect"
+name = "sms-anti-fraud-backend"
 version = "0.1.0"
-description = "涉诈短信识别平台"
+description = "SMS Anti-Fraud Backend"
 requires-python = ">=3.11"
 dependencies = [
-    "alembic>=1.15",
-    "asyncmy>=0.4",
-    "bcrypt>=4.0",
-    "fastapi>=0.115",
-    "openai>=1.60",
-    "pydantic>=2.10",
-    "python-dotenv>=1.0",
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "python-multipart>=0.0.6",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "sqlalchemy>=2.0.0",
+    "aiomysql>=0.9.0",
+    "alembic>=1.13.0",
+    "httpx>=0.26.0",
+    "tenacity>=8.2.0",
+    "loguru>=0.7.0",
+    "openai>=1.0.0",
     "PyYAML>=6.0",
-    "python-jose[cryptography]>=3.3",
-    "SQLAlchemy[asyncio]>=2.0",
-    "uvicorn>=0.34",
 ]
 
-[project.optional-dependencies]
-test = ["aiosqlite>=0.21", "httpx>=0.28", "pytest>=8.3", "pytest-asyncio>=0.25"]
-
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
-
-[tool.setuptools.packages.find]
-include = ["app*", "config*"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

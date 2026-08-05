@@ -1,9 +1,9 @@
-"""常驻 worker: 每隔 5 秒检查并处理 pending 批次（Windows 兼容版）"""
+"""常驻 worker: 每隔 5 秒检查并处理 pending 批次（Windows 兼容版，mode 从数据库实时读取）"""
 import asyncio, logging, sys
 
 async def main():
     from app.database import SessionLocal
-    from app.models import ImportBatch, RawSMSRecord, DailyTask
+    from app.models import ImportBatch, RawSMSRecord, DailyTask, WorkerModeConfig
     from app.schemas import RawSMS
     from app.services.factory import build_pipeline
     from sqlalchemy import select
@@ -20,6 +20,10 @@ async def main():
     processed_total = 0
     batch_count = 0
     tick = 0
+
+    async def _current_mode(sess) -> str:
+        config = await sess.scalar(select(WorkerModeConfig).limit(1))
+        return config.mode if config else "caller_llm"
 
     while True:
         session = session_factory()
@@ -40,12 +44,13 @@ async def main():
                 continue
 
             batch = batches[0]
-            logger.info(f">>> 处理批次 id={batch.id} date={batch.task_date}")
+            mode = await _current_mode(session)
+            logger.info(f">>> 处理批次 id={batch.id} date={batch.task_date} mode={mode}")
 
             # 确保 DailyTask 存在
             task = await session.scalar(select(DailyTask).where(DailyTask.task_date == batch.task_date))
             if not task:
-                session.add(DailyTask(task_date=batch.task_date, scene_mode="rule_only", status="running"))
+                session.add(DailyTask(task_date=batch.task_date, scene_mode=mode, status="running"))
                 await session.commit()
 
             # 标记 processing
@@ -68,8 +73,8 @@ async def main():
                 await asyncio.sleep(1)
                 continue
 
-            # 构建 pipeline
-            pipeline = await build_pipeline("rule_only", session)
+            # 构建 pipeline（每次从数据库读取最新 mode）
+            pipeline = await build_pipeline(mode, session)
             rows = [
                 RawSMS(
                     caller=r.caller, callee=r.callee, content=r.content,

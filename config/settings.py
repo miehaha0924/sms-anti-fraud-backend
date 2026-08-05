@@ -241,12 +241,14 @@ def _build_prompts() -> PromptTemplates:
 class Settings:
     database_url: str = ""
     scene_mode: str = "caller_llm"
+    data_inbox: str = "data"
     sms_rule: SMSRuleConfig = field(default_factory=SMSRuleConfig)
     caller_rule: CallerRuleConfig = field(default_factory=CallerRuleConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     prompts: PromptTemplates = field(default_factory=PromptTemplates)
     intermediate_caller_judge_threshold: int = 10
     final_caller_high_risk_threshold: int = 10
+    cors_origins: list[str] = field(default_factory=lambda: ["http://localhost:5173", "http://localhost:5174"])
 
 
 def load_settings() -> Settings:
@@ -258,16 +260,19 @@ def load_settings() -> Settings:
         "mysql+aiomysql://sms_detect:sms_detect_dev@localhost:3306/sms_detect",
     )
     scene_mode = os.getenv("SCENE_MODE", "caller_llm")
+    data_inbox = os.getenv("DATA_INBOX", "data")
 
     return Settings(
         database_url=db_url,
         scene_mode=scene_mode,
+        data_inbox=data_inbox,
         sms_rule=_build_sms_rule_config(rule_raw),
         caller_rule=_build_caller_rule_config(rule_raw),
         llm=_build_llm_config(llm_raw),
         prompts=_build_prompts(),
         intermediate_caller_judge_threshold=int(os.getenv("INTERMEDIATE_CALLER_JUDGE_THRESHOLD", "10")),
         final_caller_high_risk_threshold=int(os.getenv("FINAL_CALLER_HIGH_RISK_THRESHOLD", "10")),
+        cors_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:5174").split(","),
     )
 
 

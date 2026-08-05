@@ -28,7 +28,8 @@ async def run(args: argparse.Namespace):
 def main() -> None:
     parser = argparse.ArgumentParser(description="消费 pending import_batch 并执行近线研判")
     parser.add_argument("--task-date", type=date.fromisoformat, help="只处理指定自然日 YYYY-MM-DD")
-    parser.add_argument("--mode", choices=sorted(VALID_MODES), default="rule_only")
+    parser.add_argument("--mode", choices=sorted(VALID_MODES), default=None,
+                        help="Worker模式，留空则从数据库实时读取（推荐）")
     parser.add_argument("--poll-interval", type=float, default=3)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--once", action="store_true", help="只处理一个 pending batch")
