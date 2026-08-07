@@ -107,6 +107,7 @@ class DailyTask(Base):
     input_close_reason: Mapped[str | None] = mapped_column(String(24))
     input_closed_at: Mapped[datetime | None] = mapped_column(DateTime)
     nearline_locked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    stop_requested: Mapped[bool] = mapped_column(default=False, nullable=False)
     day_end_locked_at: Mapped[datetime | None] = mapped_column(DateTime)
     nearline_error: Mapped[str | None] = mapped_column(Text)
     day_end_error: Mapped[str | None] = mapped_column(Text)

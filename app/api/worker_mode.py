@@ -38,7 +38,7 @@ async def get_current_mode(session: AsyncSession = Depends(get_session)):
     """Get current worker mode configuration."""
     config = await session.scalar(select(WorkerModeConfig).limit(1))
     mode = config.mode if config else "caller_llm"
-    auto_run = config.auto_run if config else False
+    auto_run = config.auto_run if config else True
     return WorkerModeResponse(
         mode=mode,
         auto_run=auto_run,
@@ -65,9 +65,15 @@ async def update_mode(
         if body.auto_run is not None:
             config.auto_run = body.auto_run
     else:
-        config = WorkerModeConfig(mode=body.mode, auto_run=body.auto_run or False)
+        config = WorkerModeConfig(mode=body.mode, auto_run=body.auto_run if body.auto_run is not None else True)
         session.add(config)
     await session.commit()
+
+    # 触发 worker 重新加载配置
+    from app.main import reload_workers_if_needed
+
+    await reload_workers_if_needed()
+
     return WorkerModeResponse(
         mode=body.mode,
         auto_run=config.auto_run,

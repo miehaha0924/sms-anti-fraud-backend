@@ -33,12 +33,12 @@ async def start_workers(mode: str) -> bool:
         logger.info("[启动中] 初始化 FileIngestWorker...")
         file_ingest_worker = FileIngestWorker(
             inbox=settings.data_inbox,
-            scene_mode=mode,
+            scene_mode=None,
             stable_seconds=0,
         )
         logger.info("[启动中] 初始化 NearlineWorker...")
         nearline_worker = NearlineWorker(
-            mode=mode,
+            mode=None,
             poll_interval=3,
         )
         logger.info("[启动中] 初始化 DayEndWorker...")
@@ -137,7 +137,7 @@ async def reload_workers_if_needed():
         async with SessionLocal() as session:
             config = await session.scalar(select(WorkerModeConfig).limit(1))
             auto_run = config.auto_run if config and hasattr(config, 'auto_run') else True
-            mode = config.mode if config else "rule_only"
+            mode = config.mode if config else "caller_llm"
     except Exception:
         logger.warning("[配置检查] 数据库表不存在，跳过Worker启动，稍后执行迁移")
         return
@@ -152,8 +152,11 @@ async def reload_workers_if_needed():
     elif not should_run and worker_running:
         logger.info("[配置检查] 检测到 auto_run=False 且Worker正在运行，准备停止...")
         await stop_workers()
-    else:
-        logger.debug(f"[配置检查] 配置无变化: should_run={should_run}, worker_running={worker_running}")
+    elif worker_running:
+        # 模式变更：先停止旧Worker，再启动新Worker
+        logger.info(f"[配置检查] 检测到模式变更 {mode}，重启Worker...")
+        await stop_workers()
+        await start_workers(mode)
 
 
 @asynccontextmanager

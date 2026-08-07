@@ -30,8 +30,35 @@ async def list_tasks(
             select(DailyTask).order_by(DailyTask.task_date.desc()).limit(limit).offset(offset)
         )
     ).all()
-    return [
-        {
+
+    result = []
+    for row in rows:
+        # 实时计算统计数据
+        total_sms = await session.scalar(
+            select(func.count(SMSRecord.id)).where(SMSRecord.task_date == row.task_date)
+        ) or 0
+
+        # 从 CallerResult 查询号码统计
+        total_callers_result = await session.scalar(
+            select(func.count(func.distinct(CallerResult.caller)))
+            .where(
+                CallerResult.task_date == row.task_date,
+                CallerResult.is_intermediate == False
+            )
+        )
+        total_callers = total_callers_result or 0
+
+        spam_callers_result = await session.scalar(
+            select(func.count(CallerResult.id))
+            .where(
+                CallerResult.task_date == row.task_date,
+                CallerResult.label == "spam_sender",
+                CallerResult.is_intermediate == False
+            )
+        )
+        spam_callers = spam_callers_result or 0
+
+        result.append({
             "task_date": row.task_date,
             "status": row.status,
             "scene_mode": row.scene_mode,
@@ -39,14 +66,13 @@ async def list_tasks(
             "nearline_status": row.nearline_status,
             "day_end_status": row.day_end_status,
             "last_receive_time": row.last_receive_time,
-            "total_sms": row.total_sms,
-            "total_callers": row.total_callers,
-            "spam_callers": row.spam_callers,
+            "total_sms": total_sms,
+            "total_callers": total_callers,
+            "spam_callers": spam_callers,
             "started_at": row.started_at,
             "finished_at": row.finished_at,
-        }
-        for row in rows
-    ]
+        })
+    return result
 
 
 @router.get("/{task_date}")
@@ -57,6 +83,30 @@ async def get_task(task_date: date, session: AsyncSession = Depends(get_session)
         logger.warning(f"查询任务 {task_date} 不存在")
         raise HTTPException(404, "任务不存在")
     logger.info(f"查询任务详情: {task_date}, 状态: {row.status}")
+
+    # 实时计算统计数据
+    total_sms = await session.scalar(
+        select(func.count(SMSRecord.id)).where(SMSRecord.task_date == task_date)
+    ) or 0
+
+    total_callers_result = await session.scalar(
+        select(func.count(func.distinct(CallerResult.caller)))
+        .where(
+            CallerResult.task_date == task_date,
+            CallerResult.is_intermediate == False
+        )
+    )
+    total_callers = total_callers_result or 0
+
+    spam_callers_result = await session.scalar(
+        select(func.count(CallerResult.id))
+        .where(
+            CallerResult.task_date == task_date,
+            CallerResult.label == "spam_sender",
+            CallerResult.is_intermediate == False
+        )
+    )
+    spam_callers = spam_callers_result or 0
 
     # 计算诈骗类型分布
     fraud_type_stats = []
@@ -81,9 +131,9 @@ async def get_task(task_date: date, session: AsyncSession = Depends(get_session)
         "nearline_status": row.nearline_status,
         "day_end_status": row.day_end_status,
         "last_receive_time": row.last_receive_time,
-        "total_sms": row.total_sms,
-        "total_callers": row.total_callers,
-        "spam_callers": row.spam_callers,
+        "total_sms": total_sms,
+        "total_callers": total_callers,
+        "spam_callers": spam_callers,
         "fraud_type_stats": fraud_type_stats,
         "started_at": row.started_at,
         "finished_at": row.finished_at,
@@ -256,12 +306,17 @@ async def create_task(task_date: date, mode: str = "rule_only"):
                     # 有 running 任务但不在内存中，先重置批次状态再继续
                     logger.info(f"任务 {task_date} 数据库为 running 但不在内存中，将重新接管")
                 # else: 继续处理未完成的批次
-            elif task.status in ("finished", "failed"):
-                # 删除旧任务，重新创建
-                logger.info(f"删除旧任务 {task_date} (状态: {task.status})，重新创建")
-                await db_session.delete(task)
+            elif task.status in ("finished", "failed") or task.nearline_status == "stopped":
+                # 重置旧任务状态，准备重新运行
+                logger.info(f"重置任务 {task_date} (状态: {task.status}, nearline: {task.nearline_status})，重新运行")
+                task.status = "pending"
+                task.nearline_status = "pending"
+                task.day_end_status = "pending"
+                task.input_status = "open"
+                task.stop_requested = False
+                task.scene_mode = mode
+                task.finished_at = None
                 await db_session.commit()
-                task = None
 
     session = SessionLocal()
     pipeline = await build_pipeline(mode, session)
@@ -472,17 +527,16 @@ async def create_task(task_date: date, mode: str = "rule_only"):
 
 @router.post("/{task_date}/finish")
 async def finish_task(task_date: date, mode: str = "rule_only"):
-    pipeline = active_pipelines.pop((task_date, mode), None)
-    if pipeline is None:
-        logger.warning(f"停止任务失败，任务不存在: {task_date} ({mode})")
-        raise HTTPException(404, "运行中的任务不存在")
-    
-    try:
-        rows = await pipeline.finish_task(task_date)
-        logger.info(f"任务已停止: {task_date} ({mode}), 处理了 {len(rows)} 个号码")
-        return {"status": "finished", "callers": len(rows), **pipeline.stats()}
-    except Exception as error:
-        logger.error(f"停止任务异常: {task_date} - {type(error).__name__}: {error}")
-        raise HTTPException(500, f"停止任务失败: {error}") from error
-    finally:
-        await pipeline.session.close()
+    # 通过数据库标志通知 Worker 停止任务
+    async with SessionLocal() as session:
+        result = await session.execute(
+            update(DailyTask)
+            .where(DailyTask.task_date == task_date)
+            .values(stop_requested=True)
+        )
+        await session.commit()
+        if result.rowcount == 0:
+            logger.warning(f"停止任务失败，任务不存在: {task_date}")
+            raise HTTPException(404, "运行中的任务不存在")
+        logger.info(f"已发送停止任务信号: {task_date}")
+    return {"status": "stopping", "message": "停止信号已发送"}

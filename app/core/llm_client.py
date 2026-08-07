@@ -101,7 +101,7 @@ class LLMClient:
         self.config = config
         self.client = AsyncOpenAI(
             base_url=config.api_base,
-            api_key=config.api_key,
+            api_key=config.api_key or "sk-dummy",
             timeout=config.timeout,
             max_retries=config.max_retries,
         )

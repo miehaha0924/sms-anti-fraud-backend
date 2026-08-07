@@ -4,12 +4,13 @@ import asyncio
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.database import SessionLocal
-from app.models import DailyTask, ImportBatch, WorkerModeConfig
+from app.models import CallerExternalEvidence, CallerResult, DailyTask, ImportBatch, SMSRecord, WorkerModeConfig
 from app.services.batch_consumer import BatchProcessResult, BatchConsumer
+from app.services.external_evidence_builder import build_external_evidence
 from app.services.factory import build_pipeline, VALID_MODES
 from app.services.pipeline import Pipeline
 from config.settings import settings
@@ -117,6 +118,71 @@ class NearlineWorker:
             task.nearline_locked_at = datetime.now()
             await session.commit()
 
+    async def _check_stop(self, session: AsyncSession, task_date: date) -> bool:
+        task = await session.scalar(select(DailyTask).where(DailyTask.task_date == task_date))
+        if task and task.stop_requested:
+            logger.info(f"[{task_date}] 检测到停止请求，停止处理")
+
+            # 重置所有卡在 processing 的批次（防止停止时刚好有批次被认领）
+            await session.execute(
+                update(ImportBatch)
+                .where(
+                    ImportBatch.task_date == task_date,
+                    ImportBatch.status == "processing"
+                )
+                .values(status="pending", locked_at=None)
+            )
+
+            # 优先查询已最终化的结果，其次查中间结果
+            caller_rows = (
+                await session.scalars(
+                    select(CallerResult).where(
+                        CallerResult.task_date == task_date,
+                        CallerResult.is_intermediate == False,
+                    )
+                )
+            ).all()
+            # 如果没有最终结果但有中间结果，立即生成最终结果
+            if not caller_rows:
+                caller_rows = (
+                    await session.scalars(
+                        select(CallerResult).where(
+                            CallerResult.task_date == task_date,
+                            CallerResult.is_intermediate == True,
+                        )
+                    )
+                ).all()
+                if caller_rows:
+                    sms_counts = {}
+                    sms_count_rows = await session.execute(
+                        select(SMSRecord.caller, func.count(SMSRecord.id))
+                        .where(SMSRecord.task_date == task_date)
+                        .group_by(SMSRecord.caller)
+                    )
+                    for caller, cnt in sms_count_rows.all():
+                        sms_counts[caller] = cnt
+                    for row in caller_rows:
+                        row.is_intermediate = False
+                        row.judged_sms_total = sms_counts.get(row.caller, 0)
+                    logger.info(f"[{task_date}] 停止时生成最终结果: {len(caller_rows)} 个号码")
+
+            total_sms = await session.scalar(
+                select(func.count(SMSRecord.id)).where(SMSRecord.task_date == task_date)
+            ) or 0
+            task.total_sms = total_sms
+            task.total_callers = len(caller_rows)
+            task.spam_callers = sum(1 for r in caller_rows if r.risk_level == "high")
+            task.status = "finished"
+            task.finished_at = datetime.now()
+            task.nearline_status = "stopped"
+            task.input_status = "closed"
+            task.input_closed_at = datetime.now()
+            task.stop_requested = False  # 重置标志，允许重新运行
+            await session.commit()
+            logger.info(f"[{task_date}] 任务已停止，保留 {len(caller_rows)} 个号码的已有结果")
+            return True
+        return False
+
     async def _process_one(self, session: AsyncSession, task_date: date) -> BatchProcessResult | None:
         pipeline = await self._pipeline_for(session, task_date)
         consumer = BatchConsumer(session, pipeline)
@@ -124,9 +190,6 @@ class NearlineWorker:
         if result is not None:
             await self._mark_running(session, task_date)
             await self._persist_llm_logs(session, pipeline, result.batch_id, task_date)
-            # 批次处理完成后清理 Pipeline 缓存，释放资源
-            self._pipelines.pop(task_date, None)
-            logger.debug(f"[{task_date}] 批次处理完成，Pipeline缓存已清理")
         return result
 
     @staticmethod
@@ -151,6 +214,11 @@ class NearlineWorker:
         logger.debug(f"[{task_date}] 检查是否可以完成任务")
         task = await session.scalar(select(DailyTask).where(DailyTask.task_date == task_date))
         if task is None:
+            return 0
+
+        # 检查停止标志（_check_stop 已设置 nearline_status="stopped"）
+        if task.stop_requested or task.nearline_status == "stopped":
+            logger.info(f"[{task_date}] 停止请求，跳过完成")
             return 0
 
         # 检查该日期所有批次的完成情况
@@ -182,35 +250,104 @@ class NearlineWorker:
         else:
             return 0
 
-        pipeline = await self._pipeline_for(session, task_date)
-        try:
-            logger.info(f"[{task_date}] 所有批次处理完成，开始生成最终结果")
-            caller_rows = await pipeline.finish_task(task_date)
-        except Exception as exc:
-            await session.rollback()
-            task = await session.scalar(select(DailyTask).where(DailyTask.task_date == task_date))
-            if task is not None:
-                task.nearline_status = "failed"
-                task.nearline_error = str(exc)[:2000]
-                await session.commit()
-            raise
+        # 直接从数据库已有中间结果更新，不重建空 pipeline
+        # 只查询还没有最终结果的中间行（跳过已被之前 finalize 的）
+        existing_final_callers = {
+            row.caller
+            for row in (
+                await session.scalars(
+                    select(CallerResult.caller).where(
+                        CallerResult.task_date == task_date,
+                        CallerResult.is_intermediate == False,
+                    )
+                )
+            ).all()
+        }
+        intermediate_rows = [
+            row
+            for row in (
+                await session.scalars(
+                    select(CallerResult).where(
+                        CallerResult.task_date == task_date,
+                        CallerResult.is_intermediate.is_(True),
+                    )
+                )
+            ).all()
+            if row.caller not in existing_final_callers
+        ]
 
-        await self._persist_llm_logs(session, pipeline, batch_id=None, task_date=task_date)
+        if not intermediate_rows:
+            logger.info(f"[{task_date}] 无待最终化的中间结果（全部已完成或无结果）")
+            return 0
 
-        task = await session.scalar(select(DailyTask).where(DailyTask.task_date == task_date))
-        if task is not None:
-            task.input_status = "closed"
-            task.nearline_status = "done"
-            task.nearline_error = None
-            task.input_closed_at = datetime.now()
-            await session.commit()
-            logger.info(f"[{task_date}] 近线处理完成, {len(caller_rows)} 个号码")
+        # 从 SMSRecord 计算每个 caller 的累计短信数
+        sms_counts = {}
+        sms_count_rows = await session.execute(
+            select(SMSRecord.caller, func.count(SMSRecord.id))
+            .where(SMSRecord.task_date == task_date)
+            .group_by(SMSRecord.caller)
+        )
+        for caller, cnt in sms_count_rows.all():
+            sms_counts[caller] = cnt
 
-        # 清理 Pipeline 缓存，释放资源
-        self._pipelines.pop(task_date, None)
-        logger.debug(f"[{task_date}] Pipeline缓存已清理")
+        logger.info(f"[{task_date}] 从 {len(intermediate_rows)} 个中间结果生成最终结果")
+        for row in intermediate_rows:
+            row.is_intermediate = False
+            row.judged_sms_total = sms_counts.get(row.caller, 0)
 
-        return len(caller_rows)
+        # 写外部证据（内联 _upsert_external_evidence 逻辑）
+        callers = [row.caller for row in intermediate_rows]
+        existing_rows = {
+            row.caller: row
+            for row in (
+                await session.scalars(
+                    select(CallerExternalEvidence).where(
+                        CallerExternalEvidence.task_date == task_date,
+                        CallerExternalEvidence.is_intermediate.is_(False),
+                        CallerExternalEvidence.caller.in_(callers),
+                    )
+                )
+            ).all()
+        }
+        new_ext_rows: list[CallerExternalEvidence] = []
+        for caller_row in intermediate_rows:
+            payload = build_external_evidence(
+                caller_row,
+                intermediate_threshold=self.config.intermediate_caller_judge_threshold,
+                final_high_risk_threshold=self.config.final_caller_high_risk_threshold,
+            )
+            existing = existing_rows.get(caller_row.caller)
+            if existing is None:
+                # 只提取 CallerExternalEvidence 模型支持的字段
+                new_ext_rows.append(
+                    CallerExternalEvidence(
+                        task_date=task_date,
+                        caller=caller_row.caller,
+                        is_intermediate=False,
+                        judged_sms_total=caller_row.judged_sms_total or 0,
+                        risk_level=caller_row.risk_level or "medium",
+                        category=caller_row.category,
+                        confidence=caller_row.confidence,
+                        method=caller_row.method,
+                        evidence=payload,
+                    )
+                )
+        if new_ext_rows:
+            session.add_all(new_ext_rows)
+
+        task.input_status = "closed"
+        task.nearline_status = "done"
+        task.nearline_error = None
+        task.input_closed_at = datetime.now()
+        task.total_sms = sum(sms_counts.values())
+        task.total_callers = len(intermediate_rows)
+        task.spam_callers = sum(1 for r in intermediate_rows if r.risk_level == "high")
+        task.status = "finished"
+        task.finished_at = datetime.now()
+        await session.commit()
+        logger.info(f"[{task_date}] 近线处理完成, {len(intermediate_rows)} 个号码, {task.spam_callers} 个涉诈")
+
+        return len(intermediate_rows)
 
     async def run_once(self, task_date: date | None = None) -> NearlineRunResult:
         async with self.session_factory() as session:
@@ -220,8 +357,15 @@ class NearlineWorker:
                 if target_date is None:
                     logger.debug("无待处理任务")
                     return NearlineRunResult()
+                # 检查停止标志
+                if await self._check_stop(session, target_date):
+                    return NearlineRunResult()
                 caller_count = await self.finish_if_ready(session, target_date)
                 return NearlineRunResult(caller_results=caller_count, finished=bool(caller_count))
+
+            # 检查停止标志
+            if await self._check_stop(session, target_date):
+                return NearlineRunResult()
 
             logger.debug(f"[{target_date}] 开始处理批次")
             result = await self._process_one(session, target_date)

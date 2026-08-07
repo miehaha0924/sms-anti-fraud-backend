@@ -2,14 +2,34 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-.env
 
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Data files
 data/*.csv
+*.xls
+*.xlsx
 
 # Database
-data/*.db
+*.db
+*.sqlite
+*.sqlite3
 
 # Logs
 log/
+*.log
+
+# Local archives
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z

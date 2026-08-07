@@ -86,6 +86,7 @@ class BatchConsumer:
                 row.status = "processed"
                 row.processed_at = now
             batch.status = "done"
+            batch.processed_count = processed
             batch.processed_at = now
             batch.processing_elapsed_ms = int((now - started_at).total_seconds() * 1000)
             batch.error_message = None
